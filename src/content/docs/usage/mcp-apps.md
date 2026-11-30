@@ -16,7 +16,7 @@ A server takes part by declaring a `ui://` resource on a tool, and Calyx reads t
 MCP Apps runs on the same server as [AI Agent IPC](/usage/ai-agents/), so **Enable AI Agent IPC** in the **Agents** pane of Settings must be on.
 While it is off, the **MCP Apps** pane shows a banner saying so, and agents cannot reach the servers you add.
 
-While the switch is on, Calyx writes a `calyx-mcp` entry next to its `calyx-ipc` entry in each agent's configuration (Claude Code, Codex, OpenCode, Hermes, Grok).
+While the switch is on, Calyx writes a `calyx-mcp` entry next to its `calyx-ipc` entry in each agent's configuration (Claude Code, Codex, OpenCode, Hermes, Grok, MomongaCode, whose entry lives in `~/.momonga/mcp/calyx.json`).
 pi has no configuration file, so its Calyx extension gains a `calyx_mcp` tool instead: call it with `{"tool": "list"}` to enumerate the republished tools, or with a tool name and `args` to call one.
 Restart agent instances that were already running so they pick up the new entry.
 Updating from a release before 0.43.0 needs no step of its own: with the switch on, Calyx rewrites the entries at every launch.

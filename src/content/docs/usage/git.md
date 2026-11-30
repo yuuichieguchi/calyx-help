@@ -190,7 +190,9 @@ You can add multiple comments and then click **Submit Review** to send them stra
 - OpenCode
 - Hermes
 - Grok
+- MomongaCode
 
+Calyx recognizes a MomongaCode pane by its title ending in ` - momonga`.
 The review is delivered as a message inside the agent's conversation, ready to be taken up as a fix task.
 
 See the [demo video](https://www.youtube.com/watch?v=_O2Lr4oFf4c).

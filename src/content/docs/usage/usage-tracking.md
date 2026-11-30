@@ -8,6 +8,7 @@ sidebar:
 Usage Tracking records how many tokens Claude Code uses, as Claude Code itself counts them.
 Use it to see where the tokens of a day or a month went: which model, at which effort, in the main conversation or in subagents, and in which project.
 It covers Claude Code only, and it is off by default.
+Claude Code's own count includes its subagents, advisor calls, and background requests.
 
 Calyx shows the numbers in three places: the [Usage window](#the-usage-window), a line on each [Mission Map](/usage/mission-map/#cards) card, and the [`usage_report`](#asking-from-an-agent) tool that agents can call.
 

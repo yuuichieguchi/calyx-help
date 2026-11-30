@@ -217,7 +217,9 @@ Side by Side では、左右どちらのペインの行にも付けられます�
 - OpenCode
 - Hermes
 - Grok
+- MomongaCode
 
+Calyx は、タイトルが ` - momonga` で終わるペインを MomongaCode のペインとして認識します。
 送信されたレビューコメントは、エージェントの対話履歴にメッセージとして入力されるため、そのまま修正タスクとして依頼できます。
 
 [デモ動画](https://www.youtube.com/watch?v=_O2Lr4oFf4c) で動作を確認できます。

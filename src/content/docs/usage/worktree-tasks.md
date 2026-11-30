@@ -23,7 +23,7 @@ The sheet has these fields:
 
 - **Branch**: the name of the new branch, for example `task/my-change`. It must be a valid Git branch name that does not exist yet.
 - **Base**: the local branch the task starts from. It defaults to the branch checked out in the pane's directory.
-- **Agent**: Claude Code, Codex, OpenCode, Hermes Agent, Grok, or pi.
+- **Agent**: Claude Code, Codex, OpenCode, Hermes Agent, Grok, pi, or MomongaCode.
 - **Arguments**: extra command-line options for the agent, for example `--model opus --effort high`. They are split into words the way a shell would, but no shell runs, so `$`, `~`, globs, and `;` reach the agent as they are. An unterminated quote or a trailing backslash disables **Create & Launch**. Arguments are not remembered between tasks.
 - **Initial prompt**: optional text handed to the agent as its first prompt. Hermes Agent starts without one, so the field is disabled for it.
 
@@ -40,6 +40,7 @@ Calyx starts it through your login shell so that `PATH` changes from `.zshrc` an
 The command line is the agent's CLI, then your arguments, then the prompt as a single argument.
 OpenCode receives the prompt as `--prompt`, and Hermes Agent receives none.
 For Claude Code, Codex, and Grok, `--` separates the prompt from the options when arguments are given or the prompt begins with `-`; pi gets the `--` only when the prompt begins with `-`.
+MomongaCode always gets the `--` before a non-empty prompt, so the prompt is never read as an option or a subcommand.
 
 When the agent exits, the pane continues as an interactive shell in the worktree directory, so you can inspect the result or run the agent again.
 If the agent removed the worktree, the shell starts in the repository the task was created from.

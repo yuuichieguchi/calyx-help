@@ -27,7 +27,7 @@ Calyx がブランチとリンクされた Git worktree を作り、そのディ
   Git のブランチ名として有効で、まだ存在しない名前である必要があります。
 - **Base**：タスクの起点にするローカルブランチ。
   ペインのディレクトリでチェックアウト中のブランチが標準で選ばれます。
-- **Agent**：Claude Code、Codex、OpenCode、Hermes Agent、Grok、pi のいずれか。
+- **Agent**：Claude Code、Codex、OpenCode、Hermes Agent、Grok、pi、MomongaCode のいずれか。
 - **Arguments**：エージェントに渡す追加のコマンドラインオプション（例：`--model opus --effort high`）。
   シェルと同じ規則で単語に分けますが、シェルは実行しないため、`$`、`~`、グロブ、`;` はそのままエージェントに渡ります。
   引用符が閉じていないときや、末尾がバックスラッシュのときは **Create & Launch** を押せません。
@@ -52,6 +52,7 @@ Calyx がブランチとリンクされた Git worktree を作り、そのディ
 OpenCode には `--prompt` としてプロンプトを渡し、Hermes Agent には渡しません。
 Claude Code、Codex、Grok では、Arguments があるときとプロンプトが `-` で始まるときに、オプションとプロンプトの間に `--` を置きます。
 pi では、プロンプトが `-` で始まるときだけ `--` を置きます。
+MomongaCode では、プロンプトが空でなければ常に `--` を置くため、プロンプトがオプションやサブコマンドとして解釈されることはありません。
 
 エージェントが終了すると、ペインは worktree のディレクトリで対話シェルとして続きます。
 結果を確認したり、エージェントをもう一度起動したりできます。

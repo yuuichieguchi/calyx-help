@@ -42,6 +42,13 @@ The command log is unaffected: each command still records its own real exit code
 Calyx subscribes to the `SubagentStart` and `SubagentStop` hooks that Codex documents, but has never managed to capture one from a real Codex run.
 Subagent rows for Claude Code, Grok, and OpenCode were verified against live sessions; Codex rows may not appear.
 
+## MomongaCode rows
+
+A MomongaCode row can drift out of step with its pane in three rare cases.
+If a `Stop` event is lost, the row stays working until the stale check turns it idle after 15 minutes.
+If Calyx restarts after a run has failed, a subagent event of that run that arrives late shows the row as working again.
+After the system clock is set far back, a process that reuses a client's pid can be taken for that client; this never ends a client that is still running.
+
 ## herdr agents in Mission Map
 
 Agents hosted by herdr appear in the [Agents Sidebar](/usage/ai-agents/#herdr-hosted-agents), but [Mission Map](/usage/mission-map/) does not read them.

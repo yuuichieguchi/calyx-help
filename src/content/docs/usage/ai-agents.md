@@ -5,8 +5,9 @@ sidebar:
   order: 7
 ---
 
-Calyx ships with an MCP server that integrates with CLI AI agents (Claude Code, Codex CLI, OpenCode, Hermes, Grok, pi).
+Calyx ships with an MCP server that integrates with CLI AI agents (Claude Code, Codex CLI, OpenCode, Hermes, Grok, pi, MomongaCode).
 It exposes peer-to-peer messaging between agents across tabs/panes, LSP-backed symbol lookup tools, cockpit tools for driving Calyx itself, a terminal command log, and a report of Claude Code's token usage.
+Which of these tools an agent sees is set by [MCP tool groups](#mcp-tool-groups).
 The same server also republishes the MCP servers you add in Settings and hosts their views; that part is described on [MCP Apps](/usage/mcp-apps/).
 
 ## AI Agent IPC
@@ -16,7 +17,7 @@ Agents running in different tabs or panes can exchange messages with each other.
 ### Enable
 
 1. Open Settings (`Cmd+,`), select the **Agents** pane, and turn on **Enable AI Agent IPC** in the **AI Agent IPC** section at the top.
-2. Start agents (Claude Code / Codex / OpenCode / Hermes / Grok / pi) in two or more terminal panes.
+2. Start agents (Claude Code / Codex / OpenCode / Hermes / Grok / pi / MomongaCode) in two or more terminal panes.
 3. Each instance registers itself as a peer and can send/receive messages.
 
 Turning the switch on starts the MCP server and writes config files based on which agents are installed.
@@ -29,6 +30,7 @@ Turning the switch on starts the MCP server and writes config files based on whi
 | Hermes | `~/.hermes/config.yaml` |
 | Grok | `~/.grok/config.toml`, `~/.grok/hooks/calyx.json` |
 | pi | `~/.pi/agent/extensions/calyx.ts` |
+| MomongaCode | `~/.momonga/mcp/calyx.json`, `~/.momonga/hooks/calyx.json` |
 
 Each agent gets two entries: `calyx-ipc` for the tools on this page, and `calyx-mcp` for the servers configured in the **MCP Apps** pane (see [MCP Apps](/usage/mcp-apps/)).
 Restart any already-running agent instances so they pick up the new MCP server.
@@ -42,6 +44,11 @@ It writes that agent's config and hooks against the server that is already runni
 pi is the one supported agent with no MCP client configuration of its own, so Calyx reaches it through a TypeScript extension that pi loads on startup.
 That single file carries the whole integration: the sidebar row, the approval gate, a `calyx` tool that dispatches to the MCP tools below (call it with `{"tool": "list"}` to enumerate them), and a `calyx_mcp` tool that does the same for MCP Apps servers.
 A pi started outside Calyx, or inside a herdr pane, registers only `calyx_mcp`.
+
+MomongaCode gets two files of its own, and Calyx owns both entirely.
+`~/.momonga/hooks/calyx.json` holds the sidebar row, the approval gate, and the wake hook.
+`~/.momonga/mcp/calyx.json` holds the `calyx-ipc` and `calyx-mcp` entries; the token is never written to it, because MomongaCode gets it from the `calyx-mcp-headers` helper described [below](#how-agents-get-the-token).
+MomongaCode reads a rewritten MCP file from its next run on.
 
 ### At launch and after updating Calyx
 
@@ -63,13 +70,25 @@ A file is not written at all when nothing needs to change.
 
 Calyx writes the server's port and bearer token to `~/Library/Application Support/Calyx/agent-endpoint.json`, readable by your user only, together with the process ID and start time of the Calyx that wrote it.
 The hook scripts, the shell integration, the OpenCode plugin, and the pi extension read this file each time and send the token only when that Calyx is still running.
+A Calyx whose IPC listener has died removes the file.
 
-Claude Code and Codex do not keep the token in their config files.
-Their entries name a helper script, `calyx-mcp-headers`, which prints the token only while the Calyx that wrote the endpoint file is running on the port the entry was written for.
-Grok 1.0.52 or later reads the token on every request from `calyx-bearer-token-<port>`, a file next to the endpoint file that holds only the token.
+Claude Code, Codex, and MomongaCode do not keep the token in their config files.
+Their entries name a helper script, `calyx-mcp-headers` (the `headersHelper` key in Claude Code's entry, `http_headers_helper` in Codex's), which reads the endpoint file and prints the token only while the Calyx that wrote it is running.
+The entry passes the helper the port it was written for, and the helper compares it with the running port, so a session still on an old port never receives a new token.
+Grok 1.0.52 or later reads the token on every request from `calyx-bearer-token-<port>` (the `bearer_token_file` key), a file next to the endpoint file that holds only the token.
+It is readable by your user only and is removed together with the endpoint file.
+The port is part of its name, and Calyx deletes the token files of other ports.
 Older Grok, OpenCode, and Hermes still carry the token in their config files.
 
-The approval hook and the wake hook act only on answers that the running Calyx has signed with a key it creates at each start, so another process listening on the port cannot approve a tool call or wake a pane.
+MomongaCode runs its hooks and its headers helper in a sandbox where the check that the writing Calyx is still alive cannot run.
+For MomongaCode they instead ask `GET /liveness` with a fresh nonce and no token, and send the token only when the answer is signed with the per-start key from the endpoint file.
+When that check fails, the headers helper exits with code 1, so MomongaCode sends nothing to that port and reports that the headers helper of `calyx-ipc` (or `calyx-mcp`) exited with code 1.
+Seeing that message means the check failed, for example because Calyx is not running.
+
+The approval hook (`calyx-approval-hook`) and the wake hook act only on answers that the running Calyx has signed with a key it creates at each start and shares through the endpoint file, so another process listening on the port cannot approve a tool call or wake a pane.
+The approval hook sends a fresh nonce with each request and prints only an answer whose signature verifies.
+Anything else makes it print nothing, so the agent's own permission prompt takes over.
+Requests that carry no nonce, such as pi's, get unsigned answers.
 
 ### Available MCP tools
 
@@ -82,28 +101,35 @@ The approval hook and the wake hook act only on answers that the running Calyx h
 
 See the [demo video](https://www.youtube.com/watch?v=Xty0ad9gGcM).
 
-### Waking Claude Code on messages
+### Waking Claude Code and MomongaCode on messages
 
-**Wake Claude Code on IPC messages**, under **AI Agent IPC** in the **Agents** pane of Settings, is off by default.
-With it on, a message that arrives for a Claude Code pane idle at its prompt wakes that pane, and the agent starts a turn on its own.
-It applies to Claude Code only and needs a Claude Code version that supports `asyncRewake` hooks.
-No other setup is needed: the wake hook is installed with Calyx's other Claude Code hooks while AI Agent IPC is on, and the pane is bound to its peer when Claude Code connects to `calyx-ipc` from it or calls `register_peer`.
+**Wake Claude Code and MomongaCode on IPC messages**, under **AI Agent IPC** in the **Agents** pane of Settings, is off by default.
+With it on, a message that arrives for a Claude Code or MomongaCode pane idle at its prompt wakes that pane, and the agent starts a turn (Claude Code) or a run (MomongaCode) on its own.
+It applies to Claude Code and MomongaCode only and needs a version of the agent that supports `asyncRewake` hooks.
+No other setup is needed: the wake hook is installed with Calyx's other hooks for that agent while AI Agent IPC is on, and the pane is bound to its peer when the agent connects to `calyx-ipc` from it or calls `register_peer`.
+The hook is `calyx-ipc-wake-hook`.
+Claude Code runs it on `Stop` and `SessionStart` in `~/.claude/settings.json`, and MomongaCode on `SessionStart`, `Stop`, `StopFailure`, and `StopCancelled` in `~/.momonga/hooks/calyx.json`.
 
 The wake hands the agent a short note saying how many messages are waiting and which peer id to read them with.
 The agent reads them itself with `receive_messages`; Calyx never reads a message for it, and the note contains nothing written by another agent.
 A message wakes a pane at most once.
 
-A pane can be woken only while its wake hook is waiting.
-The hook starts waiting when a turn ends or a session starts (including a resumed, cleared, or compacted one), and waits for about 10 minutes.
-A turn interrupted with Esc starts no new wait, though a wait left from the previous turn can still wake the pane.
-A wake that arrives during a turn is absorbed into that turn after the running tool finishes.
+A pane can be woken only while its wake hook is waiting, and each wait lasts about 10 minutes.
+The two agents start a wait at different moments:
+
+- Claude Code starts a wait when a turn ends or a session starts (including a resumed, cleared, or compacted one).
+  A turn interrupted with Esc starts no new wait, though a wait left from the previous turn can still wake the pane.
+  A wake that arrives during a turn is absorbed into that turn after the running tool finishes.
+- MomongaCode starts a wait whenever a run ends, whether it completed, failed, or was cancelled, and when a session is opened, resumed, or cleared.
+  A wake that arrives while a run is working starts one more run after that run ends, so the agent may run once more even if it already read the message during the run.
+
 So a pane is not woken:
 
-- about 10 minutes after its last wait began, that is, after its last completed turn or session start
+- about 10 minutes after its last wait began, that is, after its last completed turn or run, or its last session start
 - after Calyx or its IPC server restarted, until the next wait begins
 - right after the switch was turned on, until the next wait begins
 - after a persistent session was reattached to another pane
-- while a `claude` started inside the same pane has taken the hook over (the wake goes to that one)
+- while a second `claude` or `momonga` started inside the same pane has taken the hook over (the wake goes to that one)
 
 Turning the switch off stops waking at once.
 As before, `send_message` to an expired peer fails; a peer expires only when 10 minutes have passed since its last IPC call and it is neither the sender nor the recipient of an undelivered message.
@@ -112,7 +138,7 @@ As before, `send_message` to an expired peer fails; a peer expires only when 10 
 
 Turn off **Enable AI Agent IPC** in the **Agents** pane of Settings.
 Calyx stops the server and removes its own entries and hooks.
-Files that belong to Calyx alone (`~/.grok/hooks/calyx.json` and `~/.pi/agent/extensions/calyx.ts`) are deleted.
+Files that belong to Calyx alone (`~/.grok/hooks/calyx.json`, `~/.pi/agent/extensions/calyx.ts`, and the two MomongaCode files `~/.momonga/hooks/calyx.json` and `~/.momonga/mcp/calyx.json`) are deleted.
 A shared file that ends up empty stays on disk as an empty file, and a file that did not exist is never created.
 The hook and helper scripts under `~/Library/Application Support/Calyx/bin/` stay in place.
 
@@ -137,7 +163,7 @@ Alongside the name, a row shows:
 
 Click a row to focus the pane running that agent.
 
-The view supports Claude Code, Codex CLI, OpenCode, Hermes, Grok, and pi. Once **Enable AI Agent IPC** is on and you start an agent in a pane, that agent appears in the sidebar automatically.
+The view supports Claude Code, Codex CLI, OpenCode, Hermes, Grok, pi, and MomongaCode. Once **Enable AI Agent IPC** is on and you start an agent in a pane, that agent appears in the sidebar automatically.
 While the switch is off, the sidebar reads **AI Agent IPC is disabled** and points to Settings → Agents.
 
 To see every pane of the window at once, along with the messages agents send each other, open [Mission Map](/usage/mission-map/).
@@ -170,6 +196,7 @@ A tool with nothing to summarize shows its name alone.
 | Grok | yes | yes |
 | Codex | yes | no |
 | OpenCode | yes | no |
+| MomongaCode | yes | yes |
 | Hermes, pi, herdr panes | no | no |
 
 A child row exists only while its CLI reports the subagent.
@@ -178,6 +205,15 @@ Calyx keeps no history of its own, so nothing lingers once the CLI stops reporti
 
 An agent CLI reads its hook configuration once, at session start.
 Subagent rows therefore appear in sessions you start after Calyx has installed the hooks, not in one that was already running.
+
+### MomongaCode clients
+
+One MomongaCode pane can hold several MomongaCode clients at once: after `/clear` or `/resume`, when a TUI suspended with Ctrl-Z sits beside a new one, or after MomongaCode restarts itself for an update.
+Calyx keeps a record for each client and shows the newest client that is still open, so the row turns blue (done) only once every client in the pane has ended.
+When every client has ended, the row shows the client whose latest event is the most recent by the `event_id` that MomongaCode attaches to every hook, whatever order Calyx receives the events in.
+A client whose process is gone is ended within a minute, even if it never reported its end.
+Calyx tells a client from a later process that reuses its pid by comparing the start time MomongaCode reports with the one macOS records.
+This needs MomongaCode 0.5.0 or later, which sends `client_id` and `event_id`.
 
 ### When a row settles
 
@@ -250,7 +286,7 @@ With approval routing on, a supported agent sends each tool call's permission re
 
 Which calls reach the panel depends on the agent:
 
-- **Claude Code and Codex**: only the calls the CLI would have prompted you about itself. Anything its own permission system settles, such as a read in Plan mode or a tool you have already allowlisted, runs without reaching the panel.
+- **Claude Code, Codex, and MomongaCode**: only the calls the CLI would have prompted you about itself. Anything its own permission system settles, such as a read in Plan mode or a tool you have already allowlisted, runs without reaching the panel.
 - **Grok**: only in always-approve mode (`bypassPermissions`). In its other modes Grok keeps prompting in its own pane, so the same question is never asked twice.
 - **pi**: every tool call. pi ships no permission prompt of its own, so the panel is the only gate. With approval routing off, pi's tool calls run unreviewed.
 - **OpenCode and Hermes**: none. They keep prompting in their own pane.
@@ -281,7 +317,7 @@ The **Options** menu holds every other choice:
 - **No**, which denies the request.
 
 Hover the panel to reveal a dismiss button on its top-left corner.
-Dismissing hands the request back to the agent without an answer from Calyx: Claude Code and Codex show their own prompt in the pane, and you answer there.
+Dismissing hands the request back to the agent without an answer from Calyx: Claude Code, Codex, and MomongaCode show their own prompt in the pane, and you answer there.
 Grok and pi have no prompt to hand back to, so the button is disabled for them and the decision stays in the panel.
 
 A Claude Code question (AskUserQuestion) appears in the same panel.
@@ -302,10 +338,11 @@ Secrets in the notification summary are masked, while the panel itself shows the
 
 Nothing is ever auto-approved on failure.
 If Calyx is unreachable, or you do not respond within about 10 minutes, the request expires, and what happens next depends on the agent.
-Claude Code and Codex fall back to their own in-pane prompt, so the decision comes back to you there.
+Claude Code, Codex, and MomongaCode fall back to their own in-pane prompt, so the decision comes back to you there.
 Grok in always-approve mode and pi have no prompt of their own to fall back to, so an expired request is denied.
 Cancelling the tool call on the agent side removes it from the panel immediately, and so does answering the same prompt in the agent's own pane.
 A request still pending when the agent finishes its turn is removed then as well.
+MomongaCode is the exception: its request is not withdrawn when a run ends, and goes away when MomongaCode stops its hook or the request expires.
 
 ## Terminal command log
 
@@ -336,8 +373,38 @@ While that is in progress, the command still reports as running: `terminal_read_
 ## Token usage report
 
 With [Usage tracking](/usage/usage-tracking/) on, agents can call `usage_report` to read Claude Code's token usage, grouped by model, effort, thread, agent type, day, project, or session.
-The tool is always listed, and returns an error that says to turn on Usage Tracking when it is off.
+The tool is listed while the `usage` [tool group](#mcp-tool-groups) is on, which it is by default, and returns an error that says to turn on Usage Tracking when it is off.
 [Asking from an agent](/usage/usage-tracking/#asking-from-an-agent) lists its arguments.
+
+## MCP tool groups
+
+`calyx-ipc` offers many tools, so Calyx sorts them into 13 groups and tells an agent about only the groups that are turned on.
+The connection instructions the agent receives describe only those groups as well.
+
+Turn groups on or off with the checkboxes under **MCP Tool Groups** in the **Agents** pane of Settings, below the AI Agent IPC switch.
+Each checkbox shows the group's label and its number of tools.
+A change applies from an agent's next connection or tool list.
+
+Calling a tool whose group is off returns an error that names the group.
+Inside `lsp_batch`, each entry whose tool's group is off is skipped and reports that same error in its own result.
+
+The first six groups are on by default; the other seven are off.
+
+| Group | Settings label | Default | Tools |
+|---|---|---|---|
+| `ipc` | IPC messaging (6) | On | `register_peer`, `list_peers`, `send_message`, `broadcast`, `receive_messages`, `get_peer_status` |
+| `terminal` | Terminal command history (3) | On | `terminal_list_commands`, `terminal_read_output`, `terminal_await_command` |
+| `cockpit` | Cockpit panes and commands (7) | On | `pane_list`, `pane_split`, `tab_create`, `agent_status`, `pane_run`, `pane_send_keys`, `palette_execute` |
+| `usage` | Usage report (1) | On | `usage_report` |
+| `lspBasic` | LSP basics (8) | On | `lsp_hover`, `lsp_definition`, `lsp_references`, `lsp_diagnostics`, `lsp_document_symbol`, `lsp_workspace_symbol`, `lsp_prepare_rename`, `lsp_rename` |
+| `lspSetup` | LSP setup and sessions (7) | On | `lsp_check_installation`, `lsp_install`, `lsp_install_status`, `lsp_session_status`, `lsp_session_warmup`, `lsp_session_shutdown`, `lsp_capabilities` |
+| `lspNavigation` | LSP navigation and hierarchies (11) | Off | `lsp_declaration`, `lsp_type_definition`, `lsp_implementation`, `lsp_document_highlight`, `lsp_call_hierarchy_prepare`, `lsp_call_hierarchy_incoming`, `lsp_call_hierarchy_outgoing`, `lsp_type_hierarchy_prepare`, `lsp_type_hierarchy_supertypes`, `lsp_type_hierarchy_subtypes`, `lsp_moniker` |
+| `lspInfo` | LSP signatures, hints and lenses (6) | Off | `lsp_signature_help`, `lsp_inlay_hint`, `lsp_inlay_hint_resolve`, `lsp_inline_value`, `lsp_code_lens`, `lsp_code_lens_resolve` |
+| `lspEditing` | LSP completion, actions and formatting (8) | Off | `lsp_completion`, `lsp_completion_resolve`, `lsp_code_action`, `lsp_code_action_resolve`, `lsp_formatting`, `lsp_range_formatting`, `lsp_on_type_formatting`, `lsp_linked_editing_range` |
+| `lspPresentation` | LSP folding, tokens, links and colors (9) | Off | `lsp_folding_range`, `lsp_selection_range`, `lsp_semantic_tokens_full`, `lsp_semantic_tokens_range`, `lsp_semantic_tokens_delta`, `lsp_document_link`, `lsp_document_link_resolve`, `lsp_document_color`, `lsp_color_presentation` |
+| `lspWorkspace` | LSP workspace and file operations (12) | Off | `lsp_workspace_symbol_resolve`, `lsp_workspace_diagnostic_pull`, `lsp_workspace_execute_command`, `lsp_workspace_apply_edit`, `lsp_workspace_configuration_get`, `lsp_workspace_configuration_set`, `lsp_will_create_files`, `lsp_did_create_files`, `lsp_will_rename_files`, `lsp_did_rename_files`, `lsp_will_delete_files`, `lsp_did_delete_files` |
+| `lspNotebook` | LSP notebooks (3) | Off | `lsp_notebook_did_open`, `lsp_notebook_did_change`, `lsp_notebook_did_close` |
+| `lspComposite` | LSP composite tools (6) | Off | `lsp_batch`, `lsp_hover_bundle`, `lsp_symbol_walk`, `lsp_global_workspace_symbol`, `lsp_cross_workspace_definition`, `lsp_diagnostics_diff` |
 
 ## LSP Proxy MCP
 
@@ -352,7 +419,7 @@ Agents can get symbol-aware results instead of relying on `grep`.
 - `lsp_rename` — rename a symbol
 - `lsp_diagnostics` — fetch diagnostics (errors and warnings)
 
-Additional tools are also provided.
+Further tools, such as call hierarchies, completion, and formatting, belong to LSP groups that are off by default; see [MCP tool groups](#mcp-tool-groups).
 
 ### Setup
 

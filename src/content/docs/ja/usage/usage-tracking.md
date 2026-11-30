@@ -8,6 +8,7 @@ sidebar:
 Usage Tracking は、Claude Code が使ったトークン数を、Claude Code 自身が数えたとおりに記録します。
 一日や一か月のトークンが、どのモデルの、どの effort で、メインの会話とサブエージェントのどちらで、どのプロジェクトで使われたのかを確認できます。
 対象は Claude Code だけで、標準ではオフです。
+Claude Code 自身の集計には、サブエージェント、advisor の呼び出し、バックグラウンドのリクエストも含まれます。
 
 記録した数値は、[Usage ウィンドウ](#usage-ウィンドウ)、[Mission Map](/ja/usage/mission-map/#カード) の各カードの一行、エージェントが呼び出せる [`usage_report`](#エージェントから問い合わせる) ツールの三か所で読めます。
 

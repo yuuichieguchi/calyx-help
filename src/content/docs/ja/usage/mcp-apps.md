@@ -18,7 +18,7 @@ Calyx が実装しているのは MCP Apps 拡張（`io.modelcontextprotocol/ui`
 MCP Apps は [AI Agent IPC](/ja/usage/ai-agents/) と同じサーバー上で動くため、Settings の **Agents** ペインにある **Enable AI Agent IPC** がオンになっている必要があります。
 オフの間は **MCP Apps** ペインにその旨のバナーが出て、追加したサーバーにエージェントは到達できません。
 
-スイッチがオンの間、Calyx は各エージェント（Claude Code、Codex、OpenCode、Hermes、Grok）の設定に、`calyx-ipc` のエントリと並べて `calyx-mcp` のエントリを書き込みます。
+スイッチがオンの間、Calyx は各エージェント（Claude Code、Codex、OpenCode、Hermes、Grok、MomongaCode。MomongaCode のエントリは `~/.momonga/mcp/calyx.json` に入ります）の設定に、`calyx-ipc` のエントリと並べて `calyx-mcp` のエントリを書き込みます。
 pi は設定ファイルを持たないため、代わりに Calyx の拡張に `calyx_mcp` ツールが加わります。
 `{"tool": "list"}` を渡すと公開中のツールを一覧し、ツール名と `args` を渡すとそのツールを呼び出します。
 すでに起動しているエージェントは、新しいエントリを読み込ませるために再起動してください。

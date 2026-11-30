@@ -45,5 +45,6 @@ The text you select with the mouse is what VoiceOver reports as the selection.
 Only the visible part of the terminal is exposed.
 Scrollback above it is not, but once you scroll back, the rows now on screen are what gets read.
 New output is not announced on its own; VoiceOver reads the pane when you focus it or move through it.
-Every pane carries the same name.
+Every pane carries the same name, and each has its own accessibility identifier, `calyx.terminal.pane.<uuid>`, which XCUITest and other UI tests use to find a particular pane.
+The text area also reports where a range of its text sits on screen.
 There is no setting for this; it is always on.

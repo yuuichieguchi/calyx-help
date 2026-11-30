@@ -5,8 +5,9 @@ sidebar:
   order: 7
 ---
 
-Calyx には、複数の CLI AI エージェント（Claude Code、Codex CLI、OpenCode、Hermes、Grok、pi）を統合するための MCP サーバーが組み込まれています。
+Calyx には、複数の CLI AI エージェント（Claude Code、Codex CLI、OpenCode、Hermes、Grok、pi、MomongaCode）を統合するための MCP サーバーが組み込まれています。
 タブやペインをまたいだエージェント同士の通信、LSP のシンボル解析、Calyx 自体を操作するコックピットツール、ターミナルのコマンドログ、Claude Code のトークン使用量のレポートの五つを提供します。
+エージェントに見せるツールは、[MCP ツールグループ](#mcp-ツールグループ)で選べます。
 同じサーバーは、Settings で追加した MCP サーバーの公開とそのビューの表示も担います。
 その部分は [MCP Apps](/ja/usage/mcp-apps/) で説明します。
 
@@ -17,7 +18,7 @@ Calyx には、複数の CLI AI エージェント（Claude Code、Codex CLI、O
 ### 有効化の手順
 
 1. Settings (`Cmd+,`) の **Agents** ペインを開き、先頭の **AI Agent IPC** セクションで **Enable AI Agent IPC** をオンにする
-2. 二つ以上のターミナルペインでエージェントを起動（Claude Code / Codex / OpenCode / Hermes / Grok / pi のいずれか）
+2. 二つ以上のターミナルペインでエージェントを起動（Claude Code / Codex / OpenCode / Hermes / Grok / pi / MomongaCode のいずれか）
 3. 各インスタンスは自動的にピアとして登録され、メッセージの送受信が可能になる
 
 スイッチをオンにすると MCP サーバーが起動し、インストールされているエージェントに応じて設定ファイルが書き込まれます。
@@ -30,6 +31,7 @@ Calyx には、複数の CLI AI エージェント（Claude Code、Codex CLI、O
 | Hermes | `~/.hermes/config.yaml` |
 | Grok | `~/.grok/config.toml`、`~/.grok/hooks/calyx.json` |
 | pi | `~/.pi/agent/extensions/calyx.ts` |
+| MomongaCode | `~/.momonga/mcp/calyx.json`、`~/.momonga/hooks/calyx.json` |
 
 各エージェントには二つのエントリが書き込まれます。
 このページのツールのための `calyx-ipc` と、**MCP Apps** ペインで設定したサーバーのための `calyx-mcp` です（[MCP Apps](/ja/usage/mcp-apps/) を参照）。
@@ -49,6 +51,12 @@ pi は、対応するエージェントのなかで唯一、MCP クライアン�
 この一ファイルが連携のすべてを担います。
 サイドバーの行、承認のゲート、下記の MCP ツールへ中継する `calyx` ツール（`{"tool": "list"}` を渡すと一覧を返します）、そして MCP Apps のサーバーに対して同じ役割を持つ `calyx_mcp` ツールです。
 Calyx の外で起動した pi や、herdr のペインの中で起動した pi は、`calyx_mcp` だけを登録します。
+
+MomongaCode には、Calyx だけが所有する二つのファイルを書き込みます。
+`~/.momonga/hooks/calyx.json` には、サイドバーの行、承認のゲート、ウェイクフックを記述します。
+`~/.momonga/mcp/calyx.json` には `calyx-ipc` と `calyx-mcp` のエントリを記述します。
+このファイルにトークンは書き込みません。MomongaCode は[後述](#エージェントがトークンを受け取る仕組み)の補助スクリプト `calyx-mcp-headers` からトークンを受け取ります。
+書き直した MCP ファイルは、MomongaCode の次の実行から読み込まれます。
 
 ### 起動時と Calyx の更新後
 
@@ -74,14 +82,29 @@ Calyx が書き換えるのは自分の項目だけで、キーの順序、イ�
 Calyx はサーバーのポートとベアラートークンを、利用者本人だけが読める `~/Library/Application Support/Calyx/agent-endpoint.json` に書き込みます。
 このファイルには、書き込んだ Calyx のプロセス ID と起動時刻も記録します。
 フックスクリプト、シェル統合、OpenCode プラグイン、pi 拡張は毎回このファイルを読み、その Calyx が動いているときだけトークンを送ります。
+IPC のリスナーが止まった Calyx は、このファイルを削除します。
 
-Claude Code と Codex の設定ファイルには、トークンを書き込みません。
-設定には補助スクリプト `calyx-mcp-headers` を記述し、このスクリプトは、エンドポイントファイルを書いた Calyx が設定時のポートで動いている間だけトークンを出力します。
-Grok 1.0.52 以降は、エンドポイントファイルの隣にあるトークンだけを収めたファイル `calyx-bearer-token-<ポート>` を、リクエストのたびに読みます。
+Claude Code、Codex、MomongaCode の設定ファイルには、トークンを書き込みません。
+設定には補助スクリプト `calyx-mcp-headers` を記述します（Claude Code では `headersHelper`、Codex では `http_headers_helper` のキーです）。
+このスクリプトはエンドポイントファイルを読み、それを書いた Calyx が動いている間だけトークンを出力します。
+設定は書き込んだ時点のポートをスクリプトに渡し、スクリプトはそれを実際のポートと照合します。
+そのため、古いポートのままのセッションに新しいトークンが渡ることはありません。
+Grok 1.0.52 以降は、エンドポイントファイルの隣にあるトークンだけを収めたファイル `calyx-bearer-token-<ポート>`（`bearer_token_file` のキー）を、リクエストのたびに読みます。
+このファイルは利用者本人だけが読め、エンドポイントファイルと一緒に削除されます。
+ファイル名にポートが入っており、Calyx は別のポートのトークンファイルを削除します。
 それより古い Grok、OpenCode、Hermes では、これまでどおり設定ファイルにトークンを書き込みます。
 
-承認フックとウェイクフックは、動作中の Calyx が起動ごとに作る鍵で署名した応答だけを受け付けます。
+MomongaCode は、フックと補助スクリプトをサンドボックスの中で実行するため、エンドポイントファイルを書いた Calyx が動いているかどうかをプロセスで確認できません。
+そこで MomongaCode では、新しい nonce を付け、トークンを付けずに `GET /liveness` を呼び、エンドポイントファイルにある起動ごとの鍵で署名された応答が返ったときだけトークンを送ります。
+この確認に失敗すると、補助スクリプトはコード 1 で終了します。
+MomongaCode はそのポートに何も送らず、`calyx-ipc`（または `calyx-mcp`）の headers helper がコード 1 で終了したと報告します。
+このメッセージは、たとえば Calyx が動いていないときなど、この確認に失敗したことを示します。
+
+承認フック（`calyx-approval-hook`）とウェイクフックは、動作中の Calyx が起動ごとに作り、エンドポイントファイルを通じて共有する鍵で署名した応答だけを受け付けます。
 そのため、同じポートで待ち受ける別のプロセスがツール実行を許可したり、ペインを起こしたりすることはできません。
+承認フックは要求のたびに新しい nonce を送り、署名が検証できた応答だけを出力します。
+それ以外のときは何も出力しないため、エージェント自身の許可プロンプトに処理が移ります。
+nonce を持たない要求（pi など）には、署名のない応答を返します。
 
 ### 利用可能な MCP ツール
 
@@ -94,30 +117,38 @@ Grok 1.0.52 以降は、エンドポイントファイルの隣にあるトー�
 
 [デモ動画](https://www.youtube.com/watch?v=Xty0ad9gGcM) で動作を確認できます。
 
-### メッセージで Claude Code を起こす
+### メッセージで Claude Code と MomongaCode を起こす
 
-Settings の **Agents** ペインの **AI Agent IPC** にある **Wake Claude Code on IPC messages** は、標準ではオフです。
-オンにすると、プロンプトで待機中の Claude Code のペインにメッセージが届いたときにそのペインが起こされ、エージェントが自分からターンを始めます。
-対象は Claude Code だけで、`asyncRewake` フックに対応したバージョンが必要です。
+Settings の **Agents** ペインの **AI Agent IPC** にある **Wake Claude Code and MomongaCode on IPC messages** は、標準ではオフです。
+オンにすると、プロンプトで待機中の Claude Code または MomongaCode のペインにメッセージが届いたときにそのペインが起こされ、エージェントが自分からターン（MomongaCode では run）を始めます。
+対象は Claude Code と MomongaCode だけで、`asyncRewake` フックに対応したバージョンが必要です。
 ほかの準備は要りません。
-ウェイクフックは AI Agent IPC がオンの間、Calyx のほかの Claude Code フックと一緒に配置され、ペインは Claude Code がそのペインから `calyx-ipc` に接続するか `register_peer` を呼んだ時点でピアに結び付きます。
+ウェイクフックは AI Agent IPC がオンの間、Calyx のほかのフックと一緒に配置され、ペインはエージェントがそのペインから `calyx-ipc` に接続するか `register_peer` を呼んだ時点でピアに結び付きます。
+フックは `calyx-ipc-wake-hook` です。
+Claude Code では `~/.claude/settings.json` の `Stop` と `SessionStart` で、MomongaCode では `~/.momonga/hooks/calyx.json` の `SessionStart`、`Stop`、`StopFailure`、`StopCancelled` で実行されます。
 
 起こすときにエージェントへ渡すのは、待っているメッセージの件数と、読み出しに使うピア ID を記した短いメモだけです。
 メッセージ自体はエージェントが `receive_messages` で読みます。
 Calyx がエージェントの代わりにメッセージを読むことはなく、メモにほかのエージェントが書いた文章は含まれません。
 一つのメッセージがペインを起こすのは一度だけです。
 
-ペインを起こせるのは、ウェイクフックが待機している間だけです。
-フックは、ターンが終わったときとセッションが始まったとき（再開、クリア、コンパクトを含む）に待機を始め、約 10 分間待ちます。
-Esc で中断したターンでは新しい待機は始まりませんが、前のターンの終わりに始まった待機が残っていれば、それでペインを起こせます。
-ターンの最中に届いたウェイクは、実行中のツールが終わった時点でそのターンに取り込まれます。
+ペインを起こせるのは、ウェイクフックが待機している間だけで、待機は一回あたり約 10 分間続きます。
+待機を始める場面は、エージェントによって異なります。
+
+- Claude Code は、ターンが終わったときとセッションが始まったとき（再開、クリア、コンパクトを含む）に待機を始めます。
+  Esc で中断したターンでは新しい待機は始まりませんが、前のターンの終わりに始まった待機が残っていれば、それでペインを起こせます。
+  ターンの最中に届いたウェイクは、実行中のツールが終わった時点でそのターンに取り込まれます。
+- MomongaCode は、run が完了、失敗、キャンセルのいずれで終わったときも、またセッションを開いたとき、再開したとき、クリアしたときに待機を始めます。
+  run の最中に届いたウェイクは、その run が終わったあとにもう一度 run を始めます。
+  そのため、実行中の run のなかでエージェントがすでにメッセージを読んでいても、もう一度 run することがあります。
+
 したがって、次の場合にはペインは起きません。
 
-- 最後の待機（最後に完了したターンまたはセッション開始）から約 10 分が過ぎたあと
+- 最後の待機（最後に完了したターンまたは run、あるいは最後のセッション開始）から約 10 分が過ぎたあと
 - Calyx またはその IPC サーバーが再起動してから、次の待機が始まるまで
 - スイッチをオンにした直後から、次の待機が始まるまで
 - 永続セッションを別のペインに再接続したあと
-- 同じペインの中で起動した別の `claude` がフックを引き継いでいる間（ウェイクはそちらに届きます）
+- 同じペインの中で起動した別の `claude` または `momonga` がフックを引き継いでいる間（ウェイクはそちらに届きます）
 
 スイッチをオフにすると、すぐに起こさなくなります。
 これまでどおり、期限切れのピアへの `send_message` は失敗します。
@@ -127,7 +158,7 @@ Esc で中断したターンでは新しい待機は始まりませんが、前�
 
 Settings の **Agents** ペインで **Enable AI Agent IPC** をオフにします。
 Calyx はサーバーを止め、自分の項目とフックを取り除きます。
-Calyx 専用のファイル（`~/.grok/hooks/calyx.json` と `~/.pi/agent/extensions/calyx.ts`）は削除します。
+Calyx 専用のファイル（`~/.grok/hooks/calyx.json`、`~/.pi/agent/extensions/calyx.ts`、MomongaCode の二つのファイル `~/.momonga/hooks/calyx.json` と `~/.momonga/mcp/calyx.json`）は削除します。
 ほかのツールと共有するファイルは、空になっても空のファイルとして残します。
 もともと存在しなかったファイルを新たに作ることはありません。
 `~/Library/Application Support/Calyx/bin/` にあるフックと補助スクリプトは残ります。
@@ -153,7 +184,7 @@ Calyx が解決できなかった項目は `N/A` と表示されます。
 
 行をクリックすると、そのエージェントが動いているペインにフォーカスが移ります。
 
-対応するのは Claude Code、Codex CLI、OpenCode、Hermes、Grok、pi の六つです。
+対応するのは Claude Code、Codex CLI、OpenCode、Hermes、Grok、pi、MomongaCode の七つです。
 **Enable AI Agent IPC** をオンにしてからペインでエージェントを起動すれば、自動的にサイドバーに並びます。
 スイッチがオフのあいだ、サイドバーには **AI Agent IPC is disabled** と表示され、Settings の Agents を開くよう案内が出ます。
 
@@ -191,6 +222,7 @@ CLI が報告した引数をそのまま読み取り、シェルのツールな�
 | Grok | 表示する | 表示する |
 | Codex | 表示する | 表示しない |
 | OpenCode | 表示する | 表示しない |
+| MomongaCode | 表示する | 表示する |
 | Hermes、pi、herdr のペイン | 表示しない | 表示しない |
 
 子の行は、CLI がそのサブエージェントを報告しているあいだだけ存在します。
@@ -199,6 +231,18 @@ Calyx 自身は履歴を持たないため、CLI が報告をやめたあとに�
 
 エージェントの CLI がフックの設定を読むのは、セッションの開始時の一度だけです。
 そのため子の行が出るのは、Calyx がフックを書き込んだあとに開始したセッションで、すでに動いているセッションには出ません。
+
+### MomongaCode のクライアント
+
+一つの MomongaCode のペインには、複数のクライアントが同時に存在することがあります。
+たとえば `/clear` や `/resume` のあと、Ctrl-Z で中断した TUI が新しい TUI と並んでいるとき、更新のために MomongaCode が自分で再起動したあとです。
+Calyx はクライアントごとに記録を持ち、まだ開いているクライアントのうち最も新しいものを行に表示します。
+そのため、行が青（完了）になるのは、ペイン内のすべてのクライアントが終了したときだけです。
+すべてのクライアントが終了したあとは、MomongaCode がフックごとに付ける `event_id` で比べて、最新のイベントを持つクライアントを行に表示します。
+Calyx がイベントを受け取る順序は関係しません。
+プロセスがなくなったクライアントは、終了を報告しないままでも 1 分以内に終了として扱います。
+pid を再利用した後続のプロセスとの区別には、MomongaCode が報告する起動時刻と、macOS が記録している起動時刻の比較を使います。
+この動作には、`client_id` と `event_id` を送る MomongaCode 0.5.0 以降が必要です。
 
 ### 行が完了に変わるとき
 
@@ -282,7 +326,7 @@ herdr がシェルのペインを残したままエージェント CLI だけが
 
 どの呼び出しがパネルに出るかは、エージェントによって異なります。
 
-- **Claude Code と Codex**: その CLI が本来ユーザーに尋ねていた呼び出しだけです。Plan モードでの読み取りや、すでに許可リストに入れたツールなど、CLI 自身の許可機構で決着する呼び出しはパネルに出ません。
+- **Claude Code、Codex、MomongaCode**: その CLI が本来ユーザーに尋ねていた呼び出しだけです。Plan モードでの読み取りや、すでに許可リストに入れたツールなど、CLI 自身の許可機構で決着する呼び出しはパネルに出ません。
 - **Grok**: 常時承認モード（`bypassPermissions`）のときだけです。それ以外のモードでは Grok が自分のペインで確認するため、同じことを二度尋ねられることはありません。
 - **pi**: すべてのツール呼び出しが対象です。pi は自前の許可プロンプトを持たないため、このパネルが唯一のゲートになります。この機能をオフにすると、pi のツール呼び出しは確認なしで実行されます。
 - **OpenCode と Hermes**: 対象外です。従来どおり自分のペインで確認します。
@@ -315,7 +359,7 @@ herdr がシェルのペインを残したままエージェント CLI だけが
 
 パネルにポインタを置くと、左上の角に閉じるボタンが現れます。
 閉じると、Calyx は回答せずにその要求をエージェントへ返します。
-Claude Code と Codex はペイン内に自身のプロンプトを表示するので、そこで回答します。
+Claude Code、Codex、MomongaCode はペイン内に自身のプロンプトを表示するので、そこで回答します。
 Grok と pi には返す先のプロンプトがないため、このボタンは無効になり、判断はパネルで行います。
 
 Claude Code の質問（AskUserQuestion）も同じパネルに表示されます。
@@ -343,10 +387,11 @@ Claude Code の質問（AskUserQuestion）も同じパネルに表示されま�
 障害時に自動許可されることはありません。
 Calyx に接続できない場合や、約 10 分以内に応答しなかった場合、その要求は期限切れになります。
 そのあとどうなるかはエージェントによって異なります。
-Claude Code と Codex は自身のペイン内プロンプトに切り戻るため、判断はそちらに戻ってきます。
+Claude Code、Codex、MomongaCode は自身のペイン内プロンプトに切り戻るため、判断はそちらに戻ってきます。
 常時承認モードの Grok と pi には切り戻す先のプロンプトがないため、期限切れの要求は拒否されます。
 エージェント側でツール実行をキャンセルしたときも、エージェント自身のペインで同じプロンプトに答えたときも、その要求は即座にパネルから消えます。
 エージェントがターンを終えた時点で保留のまま残っている要求も、そこでパネルから消えます。
+ただし MomongaCode の要求は、run が終わっても取り下げられません。MomongaCode がフックを止めたとき、または要求が期限切れになったときに消えます。
 
 ## ターミナルコマンドログ
 
@@ -381,8 +426,38 @@ Settings の **Agents** ペインで **Track shell commands** がオンの間、
 
 [Usage Tracking](/ja/usage/usage-tracking/) がオンの間、エージェントは `usage_report` を呼び出して、Claude Code のトークン使用量を取得できます。
 分類には、モデル、effort、スレッド、エージェントの種類、日、プロジェクト、セッションを使えます。
-このツールは常に一覧に出ますが、Usage Tracking がオフの間に呼び出すと、オンにするよう促すエラーを返します。
+このツールは `usage` の[ツールグループ](#mcp-ツールグループ)がオン（標準でオン）の間は一覧に出ます。Usage Tracking がオフの間に呼び出すと、オンにするよう促すエラーを返します。
 引数は[エージェントから問い合わせる](/ja/usage/usage-tracking/#エージェントから問い合わせる)にまとめています。
+
+## MCP ツールグループ
+
+`calyx-ipc` が提供するツールは多いため、Calyx はツールを 13 のグループに分け、オンのグループだけをエージェントに知らせます。
+エージェントが接続時に受け取る説明（instructions）にも、オンのグループだけが載ります。
+
+グループのオンとオフは、Settings の **Agents** ペインにある、AI Agent IPC のスイッチの下の **MCP Tool Groups** のチェックボックスで切り替えます。
+各チェックボックスには、グループのラベルとツールの数が表示されます。
+変更は、エージェントが次に接続したとき、または次にツール一覧を取得したときから反映されます。
+
+オフのグループのツールを呼び出すと、そのグループ名を示すエラーが返ります。
+`lsp_batch` の中では、ツールのグループがオフのエントリは実行されずに飛ばされ、そのエントリの結果に同じエラーが入ります。
+
+標準でオンなのは表の先頭の六つで、残りの七つはオフです。
+
+| グループ | Settings のラベル | 標準 | ツール |
+|---|---|---|---|
+| `ipc` | IPC messaging (6) | オン | `register_peer`, `list_peers`, `send_message`, `broadcast`, `receive_messages`, `get_peer_status` |
+| `terminal` | Terminal command history (3) | オン | `terminal_list_commands`, `terminal_read_output`, `terminal_await_command` |
+| `cockpit` | Cockpit panes and commands (7) | オン | `pane_list`, `pane_split`, `tab_create`, `agent_status`, `pane_run`, `pane_send_keys`, `palette_execute` |
+| `usage` | Usage report (1) | オン | `usage_report` |
+| `lspBasic` | LSP basics (8) | オン | `lsp_hover`, `lsp_definition`, `lsp_references`, `lsp_diagnostics`, `lsp_document_symbol`, `lsp_workspace_symbol`, `lsp_prepare_rename`, `lsp_rename` |
+| `lspSetup` | LSP setup and sessions (7) | オン | `lsp_check_installation`, `lsp_install`, `lsp_install_status`, `lsp_session_status`, `lsp_session_warmup`, `lsp_session_shutdown`, `lsp_capabilities` |
+| `lspNavigation` | LSP navigation and hierarchies (11) | オフ | `lsp_declaration`, `lsp_type_definition`, `lsp_implementation`, `lsp_document_highlight`, `lsp_call_hierarchy_prepare`, `lsp_call_hierarchy_incoming`, `lsp_call_hierarchy_outgoing`, `lsp_type_hierarchy_prepare`, `lsp_type_hierarchy_supertypes`, `lsp_type_hierarchy_subtypes`, `lsp_moniker` |
+| `lspInfo` | LSP signatures, hints and lenses (6) | オフ | `lsp_signature_help`, `lsp_inlay_hint`, `lsp_inlay_hint_resolve`, `lsp_inline_value`, `lsp_code_lens`, `lsp_code_lens_resolve` |
+| `lspEditing` | LSP completion, actions and formatting (8) | オフ | `lsp_completion`, `lsp_completion_resolve`, `lsp_code_action`, `lsp_code_action_resolve`, `lsp_formatting`, `lsp_range_formatting`, `lsp_on_type_formatting`, `lsp_linked_editing_range` |
+| `lspPresentation` | LSP folding, tokens, links and colors (9) | オフ | `lsp_folding_range`, `lsp_selection_range`, `lsp_semantic_tokens_full`, `lsp_semantic_tokens_range`, `lsp_semantic_tokens_delta`, `lsp_document_link`, `lsp_document_link_resolve`, `lsp_document_color`, `lsp_color_presentation` |
+| `lspWorkspace` | LSP workspace and file operations (12) | オフ | `lsp_workspace_symbol_resolve`, `lsp_workspace_diagnostic_pull`, `lsp_workspace_execute_command`, `lsp_workspace_apply_edit`, `lsp_workspace_configuration_get`, `lsp_workspace_configuration_set`, `lsp_will_create_files`, `lsp_did_create_files`, `lsp_will_rename_files`, `lsp_did_rename_files`, `lsp_will_delete_files`, `lsp_did_delete_files` |
+| `lspNotebook` | LSP notebooks (3) | オフ | `lsp_notebook_did_open`, `lsp_notebook_did_change`, `lsp_notebook_did_close` |
+| `lspComposite` | LSP composite tools (6) | オフ | `lsp_batch`, `lsp_hover_bundle`, `lsp_symbol_walk`, `lsp_global_workspace_symbol`, `lsp_cross_workspace_definition`, `lsp_diagnostics_diff` |
 
 ## LSP Proxy MCP
 
@@ -397,7 +472,7 @@ AI Agent IPC と同じ MCP サーバー上に、言語サーバー（LSP）の�
 - `lsp_rename` — シンボルのリネーム
 - `lsp_diagnostics` — 診断（エラー・警告）の取得
 
-ほかにも複数のツールが提供されます。
+ほかのツール（コールヒエラルキー、補完、フォーマットなど）は、標準でオフの LSP グループに入っています。[MCP ツールグループ](#mcp-ツールグループ)を参照してください。
 
 ### セットアップ
 
