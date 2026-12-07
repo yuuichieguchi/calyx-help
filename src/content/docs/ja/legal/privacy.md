@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-最終更新日: 2026 年 10 月 6 日
+最終更新日: 2026 年 12 月 8 日
 
 Calyx は、ローカルで完結する macOS ターミナルアプリケーションです。
 本ページでは、Calyx が取り扱うデータと外部通信について説明します。
@@ -36,6 +36,7 @@ Calyx は、起動状態の復元と機能の動作のために、利用者の�
 - `~/Library/Application Support/Calyx/bin/` のフックと補助スクリプト（承認フック、Claude Code と MomongaCode のウェイクフック、`calyx-mcp-headers`、`calyx-usage-headers`。**Enable AI Agent IPC** がオンの間に書き込まれ、オフにしても残ります）
 - Claude Code 自身の設定ファイル（`~/.claude/settings.json`）に追加する Calyx のフックの項目（`Stop` と `SessionStart` のウェイクフックを含む。**Enable AI Agent IPC** がオンの間だけで、オフにすると取り除かれます）
 - MomongaCode 用の Calyx のフックのファイル（`~/.momonga/hooks/calyx.json`。サイドバーの行と承認パネルのためのフック、およびウェイクフックを含む。**Enable AI Agent IPC** がオンの間だけで、オフにすると削除されます）
+- Google Antigravity 用の Calyx のフック項目（`~/.gemini/config/hooks.json` 内の `calyx-agent-monitor` キー。`~/.gemini/antigravity-cli` が存在し、かつ **Enable AI Agent IPC** がオンの間だけ書き込まれ、オフにすると Calyx の項目だけが取り除かれてファイルの残りはそのまま保たれます）
 - [Worktree タスク](/ja/usage/worktree-tasks/)ごとの、`~/.calyx/worktrees/<リポジトリ名>/<ブランチ名>` の worktree と、そのリポジトリの Git 設定の `branch.<ブランチ名>.calyxbase` の項目（タスクをマージまたは破棄すると削除されます）
 - Claude Code のトークン使用量（`~/Library/Application Support/Calyx/usage/usage.sqlite`。利用者本人だけが読めます。**Usage Tracking** をオンにした場合のみで、標準ではオフ。トークン数と、それが属するモデル、effort、スレッド、エージェントの種類、セッション ID、各セッションのプロジェクトのパスと作業ディレクトリ、Claude Code のトランスクリプトファイルのパス、トークン数を受信した時刻、Claude Code の各プロセスの開始時刻と開始の種別（新規開始など）、トランスクリプト内の各実行の開始と終了の時刻、トランスクリプトを読み進めた位置を保存します。会話の本文は保存しません。Usage Tracking をオフにしても残り、**Delete Usage Data…** で消去するまで保持されます。消去後もファイルは残り、それまでに受信した Claude Code のプロセスを識別する SHA-256 ダイジェスト、記録を再開した時刻、記録がオンかどうかだけを保持します。ダイジェストは、そのプロセスの消去前の使用量を数え直さないためのものです。Calyx が読めなくなったデータベースは同じフォルダに `usage.sqlite.corrupt-…` として残り、**Delete Usage Data…** では消えません）
 - Claude Code 自身の設定ファイル（`~/.claude/settings.json`）に追加するテレメトリの設定（**Usage Tracking** と **Enable AI Agent IPC** が両方オンの間だけ。`env` の九つの項目と `otelHeadersHelper` からなり、Claude Code のメトリクスのエクスポーターを `127.0.0.1` 上の Calyx のサーバーに向けます。どちらかをオフにすると取り除かれますが、Calyx の終了時には取り除かれません）
@@ -120,7 +121,7 @@ herdr TUI が Calyx のペインで動いているかを判定するため、Cal
 
 ## AI エージェントとのやり取り
 
-Calyx を介して AI エージェント（Claude Code、Codex CLI、OpenCode、Hermes、Grok、pi、MomongaCode）を利用した場合、入力されたプロンプトや受信したレスポンスは Calyx を経由してターミナル上に表示されますが、Calyx 自体がそれらを記録・送信することはありません。
+Calyx を介して AI エージェント（Claude Code、Codex CLI、OpenCode、Hermes、Grok、pi、MomongaCode、Google Antigravity）を利用した場合、入力されたプロンプトや受信したレスポンスは Calyx を経由してターミナル上に表示されますが、Calyx 自体がそれらを記録・送信することはありません。
 
 各エージェントがどのようなデータを外部 API に送信するかは、それぞれのエージェント提供者のプライバシーポリシーに従います。
 

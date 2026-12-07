@@ -68,7 +68,7 @@ Settings の **Sessions** ペインで **Persist session history to disk** を�
 
 ## エージェント CLI の再開
 
-セッション内で Claude Code などのエージェント CLI が動いていた場合、再接続時に会話の再開を提案できます。
+セッション内で対応するエージェント CLI（Claude Code、Grok、MomongaCode、Google Antigravity）が動いていた場合、再接続時に会話の再開を提案できます（Google Antigravity では `agy --resume` を実行します）。
 Settings の **Agents** ペインで **Offer to resume agent CLI conversations** をオンにします。
 **Auto-execute resume (skip confirmation)** もオンにすると、確認なしで再開コマンドが送信されます。
 

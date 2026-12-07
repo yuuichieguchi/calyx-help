@@ -31,8 +31,9 @@ Turning the switch on starts the MCP server and writes config files based on whi
 | Grok | `~/.grok/config.toml`, `~/.grok/hooks/calyx.json` |
 | pi | `~/.pi/agent/extensions/calyx.ts` |
 | MomongaCode | `~/.momonga/mcp/calyx.json`, `~/.momonga/hooks/calyx.json` |
+| Google Antigravity | `~/.gemini/config/hooks.json` (hooks only) |
 
-Each agent gets two entries: `calyx-ipc` for the tools on this page, and `calyx-mcp` for the servers configured in the **MCP Apps** pane (see [MCP Apps](/usage/mcp-apps/)).
+Each agent except Google Antigravity gets two entries: `calyx-ipc` for the tools on this page, and `calyx-mcp` for the servers configured in the **MCP Apps** pane (see [MCP Apps](/usage/mcp-apps/)).
 Restart any already-running agent instances so they pick up the new MCP server.
 
 After you flip the switch, a status line under it reports the result: `Running on port <port> · all agents configured`, or `Running on port <port> · <n> of <total> configured` (`Running on port <port> · no agents configured` when none succeeded) followed by one line per config or hook that failed (`✗`) or was skipped because its agent is not installed (`–`).
@@ -41,7 +42,7 @@ If the server cannot start, the line reads `Could not start:` with the reason, a
 If you install another supported agent later, click **Refresh** below the switch.
 It writes that agent's config and hooks against the server that is already running, so agents already connected keep working.
 
-pi is the one supported agent with no MCP client configuration of its own, so Calyx reaches it through a TypeScript extension that pi loads on startup.
+pi has no MCP client configuration of its own, so Calyx reaches it through a TypeScript extension that pi loads on startup.
 That single file carries the whole integration: the sidebar row, the approval gate, a `calyx` tool that dispatches to the MCP tools below (call it with `{"tool": "list"}` to enumerate them), and a `calyx_mcp` tool that does the same for MCP Apps servers.
 A pi started outside Calyx, or inside a herdr pane, registers only `calyx_mcp`.
 
@@ -49,6 +50,12 @@ MomongaCode gets two files of its own, and Calyx owns both entirely.
 `~/.momonga/hooks/calyx.json` holds the sidebar row, the approval gate, and the wake hook.
 `~/.momonga/mcp/calyx.json` holds the `calyx-ipc` and `calyx-mcp` entries; the token is never written to it, because MomongaCode gets it from the `calyx-mcp-headers` helper described [below](#how-agents-get-the-token).
 MomongaCode reads a rewritten MCP file from its next run on.
+
+Google Antigravity (`agy`) has no MCP configuration wired by Calyx either.
+When `~/.gemini/antigravity-cli` exists, Calyx adds only a `calyx-agent-monitor` entry to `~/.gemini/config/hooks.json` (creating the file if absent and leaving any other entries untouched).
+These synchronous hooks (`SessionStart`, `PreInvocation`, `PostInvocation`, `PostToolUse`, and `Stop`) drive the Agents sidebar row, the Mission Map card, and persistent-session conversation resume (`agy --resume`).
+Calyx deliberately skips Antigravity's `PreToolUse` hook because its `decision` field has no neutral passthrough, so Google Antigravity gets no approval routing and no current-tool or file-conflict lines on Mission Map.
+Its hooks carry no subagent identity either, so subagent rows are not available.
 
 ### At launch and after updating Calyx
 
@@ -138,6 +145,7 @@ As before, `send_message` to an expired peer fails; a peer expires only when 10 
 
 Turn off **Enable AI Agent IPC** in the **Agents** pane of Settings.
 Calyx stops the server and removes its own entries and hooks.
+For Google Antigravity, Calyx removes only its `calyx-agent-monitor` entry from `~/.gemini/config/hooks.json` and leaves any other entries intact.
 Files that belong to Calyx alone (`~/.grok/hooks/calyx.json`, `~/.pi/agent/extensions/calyx.ts`, and the two MomongaCode files `~/.momonga/hooks/calyx.json` and `~/.momonga/mcp/calyx.json`) are deleted.
 A shared file that ends up empty stays on disk as an empty file, and a file that did not exist is never created.
 The hook and helper scripts under `~/Library/Application Support/Calyx/bin/` stay in place.
@@ -163,7 +171,8 @@ Alongside the name, a row shows:
 
 Click a row to focus the pane running that agent.
 
-The view supports Claude Code, Codex CLI, OpenCode, Hermes, Grok, pi, and MomongaCode. Once **Enable AI Agent IPC** is on and you start an agent in a pane, that agent appears in the sidebar automatically.
+The view supports Claude Code, Codex CLI, OpenCode, Hermes, Grok, pi, MomongaCode, and Google Antigravity. Once **Enable AI Agent IPC** is on and you start an agent in a pane, that agent appears in the sidebar automatically.
+Google Antigravity rows show working (yellow), idle (green), and done (blue) states, not waiting-on-user (red).
 While the switch is off, the sidebar reads **AI Agent IPC is disabled** and points to Settings → Agents.
 
 To see every pane of the window at once, along with the messages agents send each other, open [Mission Map](/usage/mission-map/).
@@ -197,7 +206,7 @@ A tool with nothing to summarize shows its name alone.
 | Codex | yes | no |
 | OpenCode | yes | no |
 | MomongaCode | yes | yes |
-| Hermes, pi, herdr panes | no | no |
+| Hermes, pi, Google Antigravity, herdr panes | no | no |
 
 A child row exists only while its CLI reports the subagent.
 It disappears when that subagent stops, when the parent session ends, and when the pane closes.
@@ -289,7 +298,7 @@ Which calls reach the panel depends on the agent:
 - **Claude Code, Codex, and MomongaCode**: only the calls the CLI would have prompted you about itself. Anything its own permission system settles, such as a read in Plan mode or a tool you have already allowlisted, runs without reaching the panel.
 - **Grok**: only in always-approve mode (`bypassPermissions`). In its other modes Grok keeps prompting in its own pane, so the same question is never asked twice.
 - **pi**: every tool call. pi ships no permission prompt of its own, so the panel is the only gate. With approval routing off, pi's tool calls run unreviewed.
-- **OpenCode and Hermes**: none. They keep prompting in their own pane.
+- **OpenCode, Hermes, and Google Antigravity**: none. They keep prompting in their own pane.
 
 ### Enable
 

@@ -20,12 +20,14 @@ sidebar:
 Liquid Glass UI を成立させるため、次のキーは Calyx が上書きします。
 Ghostty 設定ファイルに書いても反映されません。
 
+- `background`
 - `background-opacity`
 - `background-blur`
 - `background-opacity-cells`
 - `foreground`
 
 現時点で Calyx が管理しているキーの完全な一覧は、Settings の **Ghostty Config Compatibility** で確認できます。
+**Ghostty** テーマプリセットを選んでいるあいだは、`background` と `foreground` には `~/.config/ghostty/config` の値がそのまま使われます。
 
 `background-opacity-cells` もここで上書きされますが、Calyx 側から設定する手段があります。
 Settings の Appearance にある専用のスイッチから設定してください。

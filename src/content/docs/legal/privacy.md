@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-Last updated: October 6, 2026
+Last updated: December 8, 2026
 
 Calyx is a macOS terminal application that runs locally.
 This page describes the data Calyx handles and the network traffic it generates.
@@ -36,6 +36,7 @@ None of it is sent off your machine.
 - Hook and helper scripts under `~/Library/Application Support/Calyx/bin/` (the approval hook, the wake hook for Claude Code and MomongaCode, `calyx-mcp-headers`, and `calyx-usage-headers`), written while **Enable AI Agent IPC** is on and left in place when it is turned off
 - Calyx's hook entries in Claude Code's own settings file (`~/.claude/settings.json`), including the wake hook on `Stop` and `SessionStart` — only while **Enable AI Agent IPC** is on; removed when it is turned off
 - Calyx's hook file for MomongaCode (`~/.momonga/hooks/calyx.json`), holding the hooks behind the sidebar row and the approval panel, and the wake hook — only while **Enable AI Agent IPC** is on; removed when it is turned off
+- Calyx's hook entry for Google Antigravity (`~/.gemini/config/hooks.json`, under the `calyx-agent-monitor` key) — only when `~/.gemini/antigravity-cli` exists and **Enable AI Agent IPC** is on; only Calyx's entry is removed when it is turned off, leaving the rest of the file intact
 - For each [worktree task](/usage/worktree-tasks/), a linked worktree under `~/.calyx/worktrees/<repository>/<branch>` and a `branch.<branch>.calyxbase` entry in that repository's Git config — removed when the task is merged or discarded
 - Claude Code token usage (`~/Library/Application Support/Calyx/usage/usage.sqlite`, readable by your user only) — only once **Usage Tracking** has been turned on (off by default): token counts with their model, effort, thread, agent type, and session ID, each session's project path and working directory, the path of its Claude Code transcript file, the time each count was received, when each Claude Code process started and its start type (for example a fresh start), when each run in the transcript began and ended, and how far Calyx has read the transcript; never conversation text; kept, also after Usage Tracking is turned off, until you erase it with **Delete Usage Data…**, after which the file remains and holds only SHA-256 digests identifying the Claude Code processes heard so far (so that their earlier usage is not counted again), the time tracking restarted, and whether tracking is on; a database Calyx cannot read is kept beside it as `usage.sqlite.corrupt-…` and is not erased by **Delete Usage Data…**
 - Telemetry settings added to Claude Code's own settings file (`~/.claude/settings.json`) — only while **Usage Tracking** and **Enable AI Agent IPC** are both on: nine `env` entries and an `otelHeadersHelper` entry that point Claude Code's metrics exporter at Calyx's server on `127.0.0.1`; removed when either switch is turned off, but not when Calyx quits
@@ -114,7 +115,7 @@ To tell whether a herdr TUI is running in one of your Calyx panes, Calyx also re
 
 ## Interactions with AI agents
 
-When you use AI agents (Claude Code, Codex CLI, OpenCode, Hermes, Grok, pi, MomongaCode) through Calyx, the prompts you type and the responses you receive flow through Calyx and appear in the terminal, but Calyx itself does not record or transmit them.
+When you use AI agents (Claude Code, Codex CLI, OpenCode, Hermes, Grok, pi, MomongaCode, Google Antigravity) through Calyx, the prompts you type and the responses you receive flow through Calyx and appear in the terminal, but Calyx itself does not record or transmit them.
 
 What each agent sends to its provider's API is governed by that agent's own privacy policy.
 

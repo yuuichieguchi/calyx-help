@@ -21,12 +21,14 @@ On lines with many full-width characters, move the cursor with the keyboard inst
 To make the Liquid Glass UI work coherently, Calyx overrides the following keys.
 Setting them in the Ghostty config file has no effect.
 
+- `background`
 - `background-opacity`
 - `background-blur`
 - `background-opacity-cells`
 - `foreground`
 
 The current full list of Calyx-managed keys is shown in Settings under **Ghostty Config Compatibility**.
+When the **Ghostty** theme preset is active, `background` and `foreground` still come from `~/.config/ghostty/config`.
 
 `background-opacity-cells` is still overridden here, but Calyx exposes it: set it from its own switch in Settings under Appearance, described in [Glass opacity](/usage/customization/#glass-opacity).
 

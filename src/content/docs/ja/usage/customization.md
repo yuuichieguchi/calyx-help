@@ -13,7 +13,9 @@ Settings のウィンドウは **Appearance**、**Sessions**、**Agents**、**LS
 Liquid Glass UI のテーマカラーは、Settings から変更できます。
 プリセットが 8 種類用意されており、加えて任意の HEX 値やカラーピッカーで指定もできます。
 
-特別なプリセットとして **Ghostty** があり、これは `~/.config/ghostty/config` の `background` を読み込みます。
+特別なプリセットとして **Ghostty** があり、これは `~/.config/ghostty/config` の `background` と `foreground` を読み込みます。
+それ以外のプリセットでは、Calyx が Ghostty の `background` を現在のテーマカラーで上書きし、OSC 11 応答、カーソル色、反転表示色がウィンドウ背景と揃うようにします。
+
 文字色（前景色）はテーマカラーに応じて自動調整されます。
 
 - **Ghostty プリセット**: Ghostty の `foreground` 設定に追従
@@ -56,12 +58,14 @@ Calyx は Ghostty の設定ファイル `~/.config/ghostty/config` を読み込�
 
 ### Calyx が上書きするキー
 
+- `background`
 - `background-opacity`
 - `background-blur`
 - `background-opacity-cells`
 - `foreground`
 
 これらは Glass UI の見た目と整合させるため、Calyx が独自に管理しています。
+ただし、**Ghostty** プリセットを選んでいるときは `background` と `foreground` に `~/.config/ghostty/config` の設定がそのまま使われます。
 Settings の **Ghostty Config Compatibility** に、現時点で Calyx が管理しているキーの一覧が表示されます。
 このうち `background-opacity-cells` だけは、Settings の専用のスイッチから変更できます。
 詳細は [ガラスの不透明度](#ガラスの不透明度) を参照してください。

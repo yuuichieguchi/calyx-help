@@ -13,7 +13,9 @@ The items on this page live in the Appearance pane.
 The Liquid Glass theme color is set from Settings.
 Eight presets are available, and you can also pick a custom HEX value or use the color picker.
 
-A special **Ghostty** preset reads `background` from `~/.config/ghostty/config`.
+A special **Ghostty** preset reads `background` and `foreground` from `~/.config/ghostty/config`.
+All other presets override Ghostty's `background` to match the active theme color, keeping OSC 11 queries, cursor, and reverse-video colors aligned with the window background.
+
 Text color (foreground) adapts automatically:
 
 - **Ghostty preset**: follows Ghostty's `foreground` setting
@@ -56,12 +58,13 @@ Some keys that conflict with the Liquid Glass UI are overridden by Calyx and won
 
 ### Calyx-managed keys
 
+- `background`
 - `background-opacity`
 - `background-blur`
 - `background-opacity-cells`
 - `foreground`
 
-These are managed by Calyx to keep the Glass UI consistent.
+These are managed by Calyx to keep the Glass UI consistent, except that `background` and `foreground` come from `~/.config/ghostty/config` when the **Ghostty** preset is selected.
 The full current list is shown in Settings under **Ghostty Config Compatibility**.
 `background-opacity-cells` is the one you can still set yourself, from its own switch in Settings; see [Glass opacity](#glass-opacity).
 

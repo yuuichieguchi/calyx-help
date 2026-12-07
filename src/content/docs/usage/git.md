@@ -191,8 +191,9 @@ You can add multiple comments and then click **Submit Review** to send them stra
 - Hermes
 - Grok
 - MomongaCode
+- Google Antigravity
 
-Calyx recognizes a MomongaCode pane by its title ending in ` - momonga`.
+Calyx recognizes a MomongaCode pane by its title ending in ` - momonga`, and a Google Antigravity pane by its title containing `antigravity` (case-insensitive).
 The review is delivered as a message inside the agent's conversation, ready to be taken up as a fix task.
 
 See the [demo video](https://www.youtube.com/watch?v=_O2Lr4oFf4c).

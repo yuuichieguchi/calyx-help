@@ -32,8 +32,9 @@ Calyx には、複数の CLI AI エージェント（Claude Code、Codex CLI、O
 | Grok | `~/.grok/config.toml`、`~/.grok/hooks/calyx.json` |
 | pi | `~/.pi/agent/extensions/calyx.ts` |
 | MomongaCode | `~/.momonga/mcp/calyx.json`、`~/.momonga/hooks/calyx.json` |
+| Google Antigravity | `~/.gemini/config/hooks.json`（フックのみ） |
 
-各エージェントには二つのエントリが書き込まれます。
+Google Antigravity 以外の各エージェントには二つのエントリが書き込まれます。
 このページのツールのための `calyx-ipc` と、**MCP Apps** ペインで設定したサーバーのための `calyx-mcp` です（[MCP Apps](/ja/usage/mcp-apps/) を参照）。
 設定の書き込み後、すでに起動しているエージェントは再起動して新しい MCP サーバーを読み込ませてください。
 
@@ -46,7 +47,7 @@ Calyx には、複数の CLI AI エージェント（Claude Code、Codex CLI、O
 あとから別の対応エージェントをインストールしたときは、スイッチの下の **Refresh** をクリックしてください。
 すでに動いているサーバーに対してそのエージェントの設定とフックを書き込むため、接続済みのエージェントはそのまま動き続けます。
 
-pi は、対応するエージェントのなかで唯一、MCP クライアントの設定ファイルを持ちません。
+pi には独自の MCP クライアント設定ファイルがありません。
 そのため Calyx は、pi が起動時に読み込む TypeScript の拡張を一つ書き込むことで連携します。
 この一ファイルが連携のすべてを担います。
 サイドバーの行、承認のゲート、下記の MCP ツールへ中継する `calyx` ツール（`{"tool": "list"}` を渡すと一覧を返します）、そして MCP Apps のサーバーに対して同じ役割を持つ `calyx_mcp` ツールです。
@@ -57,6 +58,13 @@ MomongaCode には、Calyx だけが所有する二つのファイルを書き�
 `~/.momonga/mcp/calyx.json` には `calyx-ipc` と `calyx-mcp` のエントリを記述します。
 このファイルにトークンは書き込みません。MomongaCode は[後述](#エージェントがトークンを受け取る仕組み)の補助スクリプト `calyx-mcp-headers` からトークンを受け取ります。
 書き直した MCP ファイルは、MomongaCode の次の実行から読み込まれます。
+
+Google Antigravity（`agy`）にも、Calyx は MCP の設定は書き込みません。
+`~/.gemini/antigravity-cli` が存在する場合に限り、`~/.gemini/config/hooks.json` に `calyx-agent-monitor` の項目だけを追加します（ファイルがなければ作成し、ほかの項目には一切触れません）。
+この同期フック（`SessionStart`、`PreInvocation`、`PostInvocation`、`PostToolUse`、`Stop`）によって、エージェントサイドバーの行、Mission Map のカード、永続セッションでの会話再開（`agy --resume`）が動きます。
+Antigravity の `PreToolUse` フックには中立なパススルーを表す `decision` の値がないため、Calyx はこのフックを登録しません。
+そのため Google Antigravity では、承認パネルへのルーティングと、Mission Map 上の実行中ツールおよびファイル競合の線は利用できません。
+また、Antigravity のフックにはサブエージェントを識別する情報も含まれないため、サブエージェントの行も表示されません。
 
 ### 起動時と Calyx の更新後
 
@@ -158,6 +166,7 @@ Calyx がエージェントの代わりにメッセージを読むことはな�
 
 Settings の **Agents** ペインで **Enable AI Agent IPC** をオフにします。
 Calyx はサーバーを止め、自分の項目とフックを取り除きます。
+Google Antigravity については、`~/.gemini/config/hooks.json` から `calyx-agent-monitor` の項目だけを削除し、ほかの記述はそのまま残します。
 Calyx 専用のファイル（`~/.grok/hooks/calyx.json`、`~/.pi/agent/extensions/calyx.ts`、MomongaCode の二つのファイル `~/.momonga/hooks/calyx.json` と `~/.momonga/mcp/calyx.json`）は削除します。
 ほかのツールと共有するファイルは、空になっても空のファイルとして残します。
 もともと存在しなかったファイルを新たに作ることはありません。
@@ -184,7 +193,8 @@ Calyx が解決できなかった項目は `N/A` と表示されます。
 
 行をクリックすると、そのエージェントが動いているペインにフォーカスが移ります。
 
-対応するのは Claude Code、Codex CLI、OpenCode、Hermes、Grok、pi、MomongaCode の七つです。
+対応するのは Claude Code、Codex CLI、OpenCode、Hermes、Grok、pi、MomongaCode、Google Antigravity の八つです。
+Google Antigravity の行が取るのは処理中（黄）、待機（緑）、完了（青）の三つで、ユーザー入力待ち（赤）にはなりません。
 **Enable AI Agent IPC** をオンにしてからペインでエージェントを起動すれば、自動的にサイドバーに並びます。
 スイッチがオフのあいだ、サイドバーには **AI Agent IPC is disabled** と表示され、Settings の Agents を開くよう案内が出ます。
 
@@ -223,7 +233,7 @@ CLI が報告した引数をそのまま読み取り、シェルのツールな�
 | Codex | 表示する | 表示しない |
 | OpenCode | 表示する | 表示しない |
 | MomongaCode | 表示する | 表示する |
-| Hermes、pi、herdr のペイン | 表示しない | 表示しない |
+| Hermes、pi、Google Antigravity、herdr のペイン | 表示しない | 表示しない |
 
 子の行は、CLI がそのサブエージェントを報告しているあいだだけ存在します。
 サブエージェントが終了したとき、親のセッションが終わったとき、ペインが閉じたときに消えます。
@@ -329,7 +339,7 @@ herdr がシェルのペインを残したままエージェント CLI だけが
 - **Claude Code、Codex、MomongaCode**: その CLI が本来ユーザーに尋ねていた呼び出しだけです。Plan モードでの読み取りや、すでに許可リストに入れたツールなど、CLI 自身の許可機構で決着する呼び出しはパネルに出ません。
 - **Grok**: 常時承認モード（`bypassPermissions`）のときだけです。それ以外のモードでは Grok が自分のペインで確認するため、同じことを二度尋ねられることはありません。
 - **pi**: すべてのツール呼び出しが対象です。pi は自前の許可プロンプトを持たないため、このパネルが唯一のゲートになります。この機能をオフにすると、pi のツール呼び出しは確認なしで実行されます。
-- **OpenCode と Hermes**: 対象外です。従来どおり自分のペインで確認します。
+- **OpenCode、Hermes、Google Antigravity**: 対象外です。従来どおり自分のペインで確認します。
 
 ### 有効化
 
